@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#05030c" />
+<meta name="color-scheme" content="dark" />
+<meta name="description" content="A quiet little surprise, written across the stars." />
+<title>A Little Surprise ✨</title>
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070316'/%3E%3Cpath d='M16 5l2.7 7.3L26 15l-7.3 2.7L16 25l-2.7-7.3L6 15l7.3-2.7z' fill='%23c4b5fd'/%3E%3C/svg%3E" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="is-locked">
+
+<!-- ============ COSMIC BACKDROP ============ -->
+<div class="cosmos" aria-hidden="true">
+  <div class="nebula nebula--1" data-depth="1.0"></div>
+  <div class="nebula nebula--2" data-depth="0.72"></div>
+  <div class="nebula nebula--3" data-depth="0.5"></div>
+  <div class="nebula nebula--4" data-depth="0.34"></div>
+</div>
+<canvas id="starfield" aria-hidden="true"></canvas>
+<canvas id="cursorfield" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="flash" id="flash" aria-hidden="true"></div>
+
+<!-- ============ FLOATING MUSIC CONTROL ============ -->
+<div class="music" id="music" data-state="idle" data-muted="false">
+  <button class="music__btn" id="musicToggle" type="button" aria-label="Play music" aria-pressed="false">
+    <span class="icon icon--play" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor"/></svg>
+    </span>
+    <span class="icon icon--pause" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18"><rect x="7" y="5" width="3.4" height="14" rx="1.2" fill="currentColor"/><rect x="13.6" y="5" width="3.4" height="14" rx="1.2" fill="currentColor"/></svg>
+    </span>
+  </button>
+
+  <div class="music__meta">
+    <span class="music__state" id="musicState">music off</span>
+    <div class="music__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <button class="music__btn music__btn--ghost" id="musicMute" type="button" aria-label="Mute music" aria-pressed="false">
+    <span class="icon icon--vol" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"/><path d="M15.4 9.2a4 4 0 010 5.6M18 6.6a7.6 7.6 0 010 10.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </span>
+    <span class="icon icon--muted" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"/><path d="M15.6 9.6l4.6 4.8m0-4.8l-4.6 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </span>
+  </button>
+
+  <span class="music__ring" aria-hidden="true"></span>
+</div>
+
+<audio id="song" src="./song.mp3" preload="auto" loop playsinline></audio>
+
+<!-- ============ OPENING SCREEN ============ -->
+<main id="app">
+  <section class="scene scene--opening" id="opening">
+    <div class="scene__inner">
+      <p class="eyebrow eyebrow--fade">✦ &nbsp;something was written across the stars&nbsp; ✦</p>
+
+      <div class="title-wrap">
+        <h1 class="hero-title" id="heroTitle" aria-label="Hey You! ✨">
+          <span class="hero-title__text" id="heroTitleText">Hey You!</span><span class="hero-title__spark" aria-hidden="true">✨</span>
+        </h1>
+        <span class="title-glow" aria-hidden="true"></span>
+      </div>
+
+      <p class="subtitle" aria-live="polite">
+        <span class="subtitle__text" id="subtitleText"></span><span class="caret" aria-hidden="true"></span>
+      </p>
+
+      <button class="neon-btn" id="enterBtn" type="button">
+        <span class="neon-btn__sheen" aria-hidden="true"></span>
+        <span class="neon-btn__label">Click Here &amp; Observe ✨</span>
+      </button>
+
+      <p class="hint">sound on &nbsp;·&nbsp; headphones recommended</p>
+    </div>
+    <div class="scene-bed" aria-hidden="true"></div>
+  </section>
+
+  <!-- ============ SURPRISE ============ -->
+  <section class="surprise" id="surprise" hidden>
+
+    <article class="act act--title" id="actTitle">
+      <div class="glass-card glass-card--title">
+        <p class="eyebrow">✦ &nbsp;the message&nbsp; ✦</p>
+        <h2 class="message-title" id="messageTitle">Thank You for Coming Into My Life!</h2>
+        <p class="message-lead" id="messageLead" style="--base-delay: 1700ms">Sometimes, life introduces us to people who make our journey a little more beautiful.</p>
+        <div class="scroll-cue" aria-hidden="true">
+          <span>scroll</span><i></i>
+        </div>
+      </div>
+    </article>
+
+    <article class="act act--message" id="actMessage">
+      <div class="glass-card">
+        <p class="message-line">I may not always express it, but I'm genuinely grateful that you became a part of my life.</p>
+        <p class="message-line">Thank you for the smiles, conversations, little moments, and memories.</p>
+        <p class="message-line">I hope your life is always filled with happiness, success, peace, and countless beautiful moments.</p>
+      </div>
+    </article>
+
+    <article class="act act--signature" id="actSignature">
+      <div class="glass-card glass-card--signature">
+        <p class="signature">Keep Smiling &amp; Stay Happy! <span class="signature__spark" aria-hidden="true">✨</span></p>
+        <button class="ghost-btn" id="replayBtn" type="button">Replay the moment ✨</button>
+      </div>
+      <p class="footer-note">wishing you a sky full of good moments.</p>
+    </article>
+
+  </section>
+</main>
+
+<!-- ============ CINEMATIC COUNTDOWN ============ -->
+<div class="countdown" id="countdown" hidden>
+  <div class="countdown__ring" id="countRing" aria-hidden="true"></div>
+  <div class="countdown__num" id="countNum" role="status" aria-live="assertive"></div>
+  <div class="countdown__label" id="countLabel">preparing something beautiful…</div>
+</div>
+
+<noscript>
+  <div class="nojs">
+    <h2>Thank You for Coming Into My Life!</h2>
+    <p>Sometimes, life introduces us to people who make our journey a little more beautiful. I may not always express it, but I'm genuinely grateful that you became a part of my life. Thank you for the smiles, conversations, little moments, and memories. I hope your life is always filled with happiness, success, peace, and countless beautiful moments.</p>
+    <p><strong>Keep Smiling &amp; Stay Happy! ✨</strong></p>
+  </div>
+</noscript>
+
+<script src="./script.js"></script>
+</body>
+</html>
