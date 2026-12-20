@@ -1820,6 +1820,7 @@ body {
   let trackName = 'song.mp3';
   let errorGuardUntil = 0;
   let playGeneration = 0;
+  let musicNotice = '';
 
   audio.volume = TARGET_VOLUME;
   audio.muted = false;
@@ -1857,6 +1858,7 @@ body {
 
     if (playing) musicState.textContent = audio.muted ? 'muted' : 'now playing';
     else musicState.textContent = touched ? 'paused' : 'music off';
+    if (musicNotice) musicState.textContent = musicNotice;
 
     if (playMusicBtn) {
       const singing = playing && !audio.muted;
@@ -1878,6 +1880,7 @@ body {
       if (attempt && typeof attempt.then === 'function') {
         attempt.then(() => {
           if (gen !== playGeneration) return;
+          musicNotice = '';
           started = true;
           syncMusic();
         }).catch((err) => {
@@ -1946,8 +1949,8 @@ body {
     audio.load();
     releaseUploadedUrl(staleUrl);
     reviveMusic();
+    musicNotice = reason === 'bad-file' ? 'unsupported file' : 'file unplayable';
     syncMusic();
-    musicState.textContent = reason === 'bad-file' ? 'unsupported file' : 'file unplayable';
     music.title = reason === 'bad-file'
       ? 'That file could not be played. Choose an MP3, WAV, M4A or OGG audio file.'
       : 'That song could not be played — back to the original soundtrack.';
@@ -1962,6 +1965,7 @@ body {
     usingUploaded = Boolean(isUpload);
     uploadedUrl = isUpload ? src : null;
     trackName = name || 'song.mp3';
+    musicNotice = '';
     playGeneration += 1;
     errorGuardUntil = Date.now() + 900;
     reviveMusic();
@@ -1984,7 +1988,8 @@ body {
     try { input.value = ''; } catch (err) { /* allow re-picking the same song */ }
 
     if (!isAudioFile(file)) {
-      musicState.textContent = 'choose an audio file';
+      musicNotice = 'choose an audio file';
+      syncMusic();
       music.title = 'Please choose an audio file (MP3, WAV, M4A, OGG…).';
       return;
     }
@@ -2022,11 +2027,12 @@ body {
   musicToggle.addEventListener('click', () => {
     if (audioDead) return;
     if (audio.paused) startMusic();
-    else audio.pause();
+    else { musicNotice = ''; audio.pause(); }
   });
 
   musicMute.addEventListener('click', () => {
     if (audioDead) return;
+    musicNotice = '';
     audio.muted = !audio.muted;
     syncMusic();
   });
