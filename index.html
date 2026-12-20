@@ -818,6 +818,8 @@ body {
 }
 
 .music[data-state="error"] { border-color: rgba(248, 180, 190, .32); opacity: .92; }
+.music[data-locked="true"] .music__eq { opacity: .25; }
+.music[data-locked="true"] .music__state { color: rgba(214, 205, 255, .55); }
 
 .music__btn {
   display: grid;
@@ -1063,8 +1065,8 @@ body {
 <div class="flash" id="flash" aria-hidden="true"></div>
 
 <!-- ============ FLOATING MUSIC CONTROL ============ -->
-<div class="music" id="music" data-state="idle" data-muted="false">
-  <button class="music__btn" id="musicToggle" type="button" aria-label="Play music" aria-pressed="false">
+<div class="music" id="music" data-state="idle" data-muted="false" data-locked="true">
+  <button class="music__btn" id="musicToggle" type="button" aria-label="Play music" aria-pressed="false" disabled>
     <span class="icon icon--play" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor"/></svg>
     </span>
@@ -1084,7 +1086,7 @@ body {
     <figcaption class="music__quotes-track" id="musicQuoteTrack">♪ song.mp3</figcaption>
   </figure>
 
-  <button class="music__btn music__btn--ghost" id="musicMute" type="button" aria-label="Mute music" aria-pressed="false">
+  <button class="music__btn music__btn--ghost" id="musicMute" type="button" aria-label="Mute music" aria-pressed="false" disabled>
     <span class="icon icon--vol" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"/><path d="M15.4 9.2a4 4 0 010 5.6M18 6.6a7.6 7.6 0 010 10.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </span>
@@ -1093,7 +1095,7 @@ body {
     </span>
   </button>
 
-  <button class="music__btn music__btn--ghost" id="musicUploadBtn" type="button" aria-label="Upload a song from your device" title="Upload a song from your device">
+  <button class="music__btn music__btn--ghost" id="musicUploadBtn" type="button" aria-label="Upload a song from your device" title="Upload a song from your device" disabled>
     <span class="music__glyph" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 15.4V6.2m0 0L8.4 9.8M12 6.2l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15.8v1.5a2.3 2.3 0 002.3 2.3h9.4a2.3 2.3 0 002.3-2.3v-1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
     </span>
@@ -1886,6 +1888,7 @@ body {
   const DEFAULT_TRACK = './song.mp3';
   let audioDead = false;
   let started = false;
+  let musicUnlocked = false;
   let usingUploaded = false;
   let uploadedUrl = null;
   let trackName = 'song.mp3';
@@ -1895,6 +1898,11 @@ body {
   let quoteIndex = 0;
   let quoteTimer = null;
   let quoteFadeTimer = null;
+  let trackFromPermanentStore = false;
+  let pendingSongToPersist = null;
+  const SONG_DB_NAME = 'galaxy-surprise-audio';
+  const SONG_DB_STORE = 'tracks';
+  const SONG_DB_KEY = 'permanent-song';
 
   const QUOTES = [
     'Some people enter our lives unexpectedly and make ordinary moments more beautiful.',
@@ -1941,48 +1949,65 @@ body {
   function markAudioDead() {
     if (audioDead) return;
     audioDead = true;
-    music.dataset.state = 'error';
     music.dataset.muted = 'false';
     syncQuoteTicker(false);
-    musicState.textContent = 'music unavailable';
     music.title = 'Could not load the soundtrack — upload your own song anytime, or enjoy the rest of the experience.';
-    musicToggle.disabled = true;
-    musicMute.disabled = true;
-    musicToggle.setAttribute('aria-label', 'Music unavailable');
-    if (playMusicBtn) {
-      playMusicBtn.disabled = true;
-      playMusicBtn.dataset.state = 'idle';
-      playMusicBtn.setAttribute('aria-pressed', 'false');
-      playMusicBtn.setAttribute('aria-label', 'Music unavailable');
-    }
+    syncMusic();
   }
 
   function syncMusic() {
-    if (audioDead) return;
-    const playing = !audio.paused && !audio.ended;
+    const locked = !musicUnlocked;
+    const playing = !audioDead && !audio.paused && !audio.ended;
     const touched = audio.currentTime > 0.05;
 
-    music.dataset.state = playing ? 'playing' : (touched ? 'paused' : 'idle');
-    music.dataset.muted = String(audio.muted || audio.volume === 0);
+    music.dataset.locked = String(locked);
 
     if (musicTrack) {
       musicTrack.textContent = '♪ ' + trackName;
       musicTrack.title = trackName;
     }
     if (musicQuoteTrack) musicQuoteTrack.textContent = '♪ ' + trackName;
-    syncQuoteTicker(playing);
 
+    if (audioDead) {
+      music.dataset.state = 'error';
+      music.dataset.muted = 'false';
+      syncQuoteTicker(false);
+      musicState.textContent = 'music unavailable';
+      musicToggle.disabled = true;
+      musicMute.disabled = true;
+      musicToggle.setAttribute('aria-pressed', 'false');
+      musicMute.setAttribute('aria-pressed', 'false');
+      musicToggle.setAttribute('aria-label', 'Music unavailable');
+      if (musicUploadBtn) musicUploadBtn.disabled = locked;
+      if (playMusicBtn) {
+        playMusicBtn.disabled = true;
+        playMusicBtn.dataset.state = 'idle';
+        playMusicBtn.setAttribute('aria-pressed', 'false');
+        playMusicBtn.setAttribute('aria-label', 'Music unavailable');
+      }
+      return;
+    }
+
+    music.dataset.state = playing ? 'playing' : (touched ? 'paused' : 'idle');
+    music.dataset.muted = String(audio.muted || audio.volume === 0);
+    syncQuoteTicker(playing && !locked);
+
+    musicToggle.disabled = locked;
+    musicMute.disabled = locked;
+    if (musicUploadBtn) musicUploadBtn.disabled = locked;
     musicToggle.setAttribute('aria-pressed', String(playing));
-    musicToggle.setAttribute('aria-label', playing ? 'Pause music' : 'Play music');
+    musicToggle.setAttribute('aria-label', locked ? 'Music starts after clicking Click Here & Observe' : (playing ? 'Pause music' : 'Play music'));
     musicMute.setAttribute('aria-pressed', String(audio.muted));
     musicMute.setAttribute('aria-label', audio.muted ? 'Unmute music' : 'Mute music');
 
-    if (playing) musicState.textContent = audio.muted ? 'muted' : 'now playing';
+    if (locked) musicState.textContent = 'click to observe';
+    else if (playing) musicState.textContent = audio.muted ? 'muted' : 'now playing';
     else musicState.textContent = touched ? 'paused' : 'music off';
     if (musicNotice) musicState.textContent = musicNotice;
 
     if (playMusicBtn) {
       const singing = playing && !audio.muted;
+      playMusicBtn.disabled = locked;
       playMusicBtn.dataset.state = singing ? 'playing' : 'idle';
       playMusicBtn.setAttribute('aria-pressed', String(singing));
       playMusicBtn.setAttribute('aria-label', singing ? 'Music playing 🎵' : 'Play Music 🎵');
@@ -1990,6 +2015,7 @@ body {
   }
 
   function startMusic() {
+    if (!musicUnlocked) return;
     if (audioDead) return;
     if (audioFailedGracefully()) return;
 
@@ -2032,10 +2058,12 @@ body {
 
   function reviveMusic() {
     audioDead = false;
-    musicToggle.disabled = false;
-    musicMute.disabled = false;
+    const locked = !musicUnlocked;
+    musicToggle.disabled = locked;
+    musicMute.disabled = locked;
+    if (musicUploadBtn) musicUploadBtn.disabled = locked;
     if (playMusicBtn) {
-      playMusicBtn.disabled = false;
+      playMusicBtn.disabled = locked;
       playMusicBtn.dataset.state = 'idle';
       playMusicBtn.setAttribute('aria-pressed', 'false');
       playMusicBtn.setAttribute('aria-label', 'Play Music 🎵');
@@ -2060,6 +2088,9 @@ body {
     const staleUrl = uploadedUrl;
     uploadedUrl = null;
     usingUploaded = false;
+    pendingSongToPersist = null;
+    if (trackFromPermanentStore) clearPermanentSong();
+    trackFromPermanentStore = false;
     playGeneration += 1;
     errorGuardUntil = Date.now() + 900;
     trackName = 'song.mp3';
@@ -2112,6 +2143,12 @@ body {
     if (!file) return;
     try { input.value = ''; } catch (err) { /* allow re-picking the same song */ }
 
+    if (!musicUnlocked) {
+      musicNotice = '';
+      syncMusic();
+      return;
+    }
+
     if (!isAudioFile(file)) {
       musicNotice = 'choose an audio file';
       syncMusic();
@@ -2120,12 +2157,124 @@ body {
     }
 
     try {
+      trackFromPermanentStore = false;
+      pendingSongToPersist = file;
       const url = URL.createObjectURL(file);
       loadTrack(url, file.name, true);
     } catch (err) {
+      pendingSongToPersist = null;
       musicState.textContent = 'upload failed';
       music.title = 'Upload failed — please try another file.';
     }
+  }
+
+  /* IndexedDB — remembers the uploaded song as the permanent soundtrack */
+  function openSongDb() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) { reject(new Error('no-indexeddb')); return; }
+      let request;
+      try { request = window.indexedDB.open(SONG_DB_NAME, 1); } catch (err) { reject(err); return; }
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(SONG_DB_STORE)) db.createObjectStore(SONG_DB_STORE);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('song-db-open-failed'));
+      request.onblocked = () => reject(new Error('song-db-blocked'));
+    });
+  }
+
+  async function savePermanentSong(file) {
+    let db = null;
+    try {
+      db = await openSongDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(SONG_DB_STORE, 'readwrite');
+        tx.objectStore(SONG_DB_STORE).put({
+          name: file.name || 'uploaded song',
+          type: file.type || '',
+          blob: file,
+          savedAt: Date.now()
+        }, SONG_DB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('song-save-failed'));
+        tx.onabort = () => reject(tx.error || new Error('song-save-aborted'));
+      });
+      return true;
+    } catch (err) {
+      console.warn('[music] Could not save the permanent song:', err && err.message);
+      return false;
+    } finally {
+      if (db) { try { db.close(); } catch (err) { /* ignore */ } }
+    }
+  }
+
+  async function readPermanentSong() {
+    let db = null;
+    try {
+      db = await openSongDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(SONG_DB_STORE, 'readonly');
+        const req = tx.objectStore(SONG_DB_STORE).get(SONG_DB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error || new Error('song-read-failed'));
+      });
+    } catch (err) {
+      return null;
+    } finally {
+      if (db) { try { db.close(); } catch (err) { /* ignore */ } }
+    }
+  }
+
+  async function clearPermanentSong() {
+    let db = null;
+    try {
+      db = await openSongDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(SONG_DB_STORE, 'readwrite');
+        tx.objectStore(SONG_DB_STORE).delete(SONG_DB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('song-clear-failed'));
+      });
+    } catch (err) {
+      /* storage unavailable — default song still plays */
+    } finally {
+      if (db) { try { db.close(); } catch (err) { /* ignore */ } }
+    }
+  }
+
+  async function restorePermanentSong() {
+    const record = await readPermanentSong();
+    if (!record || !record.blob) return;
+    if (usingUploaded || pendingSongToPersist || trackFromPermanentStore) return;
+    const blob = record.blob;
+    const name = record.name || 'uploaded song';
+    const type = record.type || (blob && blob.type) || '';
+    if (!(blob instanceof Blob) || !isAudioFile({ name, type })) {
+      clearPermanentSong();
+      return;
+    }
+    try {
+      const url = URL.createObjectURL(blob);
+      trackFromPermanentStore = true;
+      loadTrack(url, name, true);
+    } catch (err) {
+      trackFromPermanentStore = false;
+      clearPermanentSong();
+    }
+  }
+
+  function persistPlayingSong() {
+    if (!pendingSongToPersist || !usingUploaded || !musicUnlocked) return;
+    const file = pendingSongToPersist;
+    const url = uploadedUrl;
+    pendingSongToPersist = null;
+    savePermanentSong(file).then((saved) => {
+      if (!saved) return;
+      if (!usingUploaded || uploadedUrl !== url) return;
+      trackFromPermanentStore = true;
+      music.title = 'Track: ' + trackName + ' — saved as your permanent song';
+    });
   }
 
   function handleAudioError() {
@@ -2141,7 +2290,10 @@ body {
   audio.addEventListener('play', syncMusic);
   audio.addEventListener('pause', syncMusic);
   audio.addEventListener('volumechange', syncMusic);
-  audio.addEventListener('playing', syncMusic);
+  audio.addEventListener('playing', () => {
+    syncMusic();
+    persistPlayingSong();
+  });
   audio.addEventListener('loadeddata', syncMusic);
   audio.addEventListener('canplay', syncMusic);
   audio.addEventListener('loadedmetadata', () => {
@@ -2150,13 +2302,13 @@ body {
   });
 
   musicToggle.addEventListener('click', () => {
-    if (audioDead) return;
+    if (!musicUnlocked || audioDead) return;
     if (audio.paused) startMusic();
     else { musicNotice = ''; audio.pause(); }
   });
 
   musicMute.addEventListener('click', () => {
-    if (audioDead) return;
+    if (!musicUnlocked || audioDead) return;
     musicNotice = '';
     audio.muted = !audio.muted;
     syncMusic();
@@ -2164,7 +2316,7 @@ body {
 
   if (playMusicBtn) {
     playMusicBtn.addEventListener('click', () => {
-      if (audioDead) return;
+      if (!musicUnlocked || audioDead) return;
       if (audio.muted) audio.muted = false;
       if (audio.paused) startMusic();
       else syncMusic();
@@ -2172,7 +2324,13 @@ body {
   }
 
   /* upload your own song — plays through the same audio engine */
-  const openUploadPicker = () => { if (uploadInput) uploadInput.click(); };
+  const openUploadPicker = () => {
+    if (!musicUnlocked) {
+      musicState.textContent = 'click to observe';
+      return;
+    }
+    if (uploadInput) uploadInput.click();
+  };
   if (musicUploadBtn) musicUploadBtn.addEventListener('click', openUploadPicker);
   if (uploadSongBtn) uploadSongBtn.addEventListener('click', openUploadPicker);
   if (uploadInput) uploadInput.addEventListener('change', onSongChosen);
@@ -2212,7 +2370,10 @@ body {
     busy = true;
     enterBtn.disabled = true;
 
-    startMusic(); // loaded inside the click gesture — respects autoplay rules
+    musicUnlocked = true;
+    musicNotice = '';
+    syncMusic();
+    startMusic(); // starts only from this Click Here & Observe gesture
     stopTyping();
 
     opening.classList.add('is-dimmed');
@@ -2272,6 +2433,7 @@ body {
   --------------------------------------------------------- */
   resize();
   syncMusic();
+  restorePermanentSong();
   startTyping(1000);
   view.rafId = requestAnimationFrame(frame);
 })();
