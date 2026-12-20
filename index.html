@@ -1819,6 +1819,7 @@ body {
   let uploadedUrl = null;
   let trackName = 'song.mp3';
   let errorGuardUntil = 0;
+  let playGeneration = 0;
 
   audio.volume = TARGET_VOLUME;
   audio.muted = false;
@@ -1872,18 +1873,24 @@ body {
     try {
       audio.volume = TARGET_VOLUME;
       const attempt = audio.play();
+      const gen = playGeneration;
 
       if (attempt && typeof attempt.then === 'function') {
         attempt.then(() => {
+          if (gen !== playGeneration) return;
           started = true;
           syncMusic();
         }).catch((err) => {
+          if (gen !== playGeneration) return; // a newer track replaced this attempt
           const name = err && err.name;
           if (name === 'NotAllowedError') {
             // Autoplay still blocked — the next explicit tap will start it.
             musicState.textContent = 'tap to play';
           } else if (name === 'AbortError') {
             // Interrupted by another play/pause; ignore.
+          } else if (usingUploaded) {
+            fallbackToDefault('error');
+            return;
           } else {
             markAudioDead();
           }
@@ -1929,6 +1936,7 @@ body {
     const staleUrl = uploadedUrl;
     uploadedUrl = null;
     usingUploaded = false;
+    playGeneration += 1;
     errorGuardUntil = Date.now() + 900;
     trackName = 'song.mp3';
     music.dataset.track = trackName;
@@ -1954,6 +1962,7 @@ body {
     usingUploaded = Boolean(isUpload);
     uploadedUrl = isUpload ? src : null;
     trackName = name || 'song.mp3';
+    playGeneration += 1;
     errorGuardUntil = Date.now() + 900;
     reviveMusic();
     audio.loop = true;
