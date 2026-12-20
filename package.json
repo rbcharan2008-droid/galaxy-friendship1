@@ -1,0 +1,14 @@
+{
+  "name": "galaxy-friendship-surprise",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A cinematic galaxy-themed friendship surprise — vanilla HTML, CSS and JavaScript.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
