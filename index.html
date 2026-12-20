@@ -876,6 +876,65 @@ body {
   white-space: nowrap;
 }
 
+.music__track {
+  max-width: 118px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .58rem;
+  letter-spacing: .08em;
+  color: rgba(196, 181, 253, .64);
+}
+
+.music__quotes {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + .65rem);
+  width: min(320px, 78vw);
+  margin: 0;
+  padding: .72rem .92rem .66rem;
+  border-radius: 16px;
+  border: 1px solid rgba(196, 181, 253, .26);
+  background: linear-gradient(150deg, rgba(35, 20, 82, .84), rgba(9, 5, 26, .92));
+  box-shadow: 0 16px 44px rgba(4, 2, 18, .6), 0 0 28px rgba(109, 40, 217, .28);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  opacity: 0;
+  transform: translateY(8px) scale(.97);
+  transform-origin: bottom right;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity .5s var(--ease), transform .5s var(--ease), visibility 0s linear .5s;
+}
+
+.music[data-state="playing"] .music__quotes {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition: opacity .5s var(--ease), transform .5s var(--ease), visibility 0s;
+}
+
+.music__quotes-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: .86rem;
+  line-height: 1.55;
+  color: rgba(238, 233, 255, .92);
+  transition: opacity .32s ease;
+}
+.music__quotes-text.is-fading { opacity: 0; }
+
+.music__quotes-track {
+  margin-top: .4rem;
+  font-size: .58rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: rgba(167, 139, 250, .86);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .music__eq { display: flex; align-items: flex-end; gap: 2px; height: 9px; }
 .music__eq i {
   width: 2px;
@@ -941,7 +1000,7 @@ body {
    ============================================================ */
 
 @supports not ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
-  .glass-card, .music { background-color: rgba(11, 6, 32, .86); }
+  .glass-card, .music, .music__quotes { background-color: rgba(11, 6, 32, .86); }
 }
 
 @media (max-width: 640px) {
@@ -952,10 +1011,13 @@ body {
   .music { padding: .4rem .7rem .4rem .4rem; gap: .45rem; }
   .music__meta { min-width: 72px; }
   .music__btn { width: 36px; height: 36px; }
+  .music__quotes { width: min(270px, 74vw); padding: .62rem .78rem .58rem; }
+  .music__quotes-text { font-size: .78rem; }
 }
 
 @media (max-width: 400px) {
   .music__meta { min-width: 0; }
+  .music__track { max-width: 86px; }
   .music__state { font-size: .62rem; letter-spacing: .12em; }
 }
 
@@ -1013,8 +1075,14 @@ body {
 
   <div class="music__meta">
     <span class="music__state" id="musicState">music off</span>
+    <span class="music__track" id="musicTrack" title="song.mp3">♪ song.mp3</span>
     <div class="music__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   </div>
+
+  <figure class="music__quotes" id="musicQuotes" aria-live="off">
+    <p class="music__quotes-text" id="musicQuoteText">“Some people enter our lives unexpectedly and make ordinary moments more beautiful.”</p>
+    <figcaption class="music__quotes-track" id="musicQuoteTrack">♪ song.mp3</figcaption>
+  </figure>
 
   <button class="music__btn music__btn--ghost" id="musicMute" type="button" aria-label="Mute music" aria-pressed="false">
     <span class="icon icon--vol" aria-hidden="true">
@@ -1810,6 +1878,9 @@ body {
   const uploadInput = $('songUpload');
   const uploadSongBtn = $('uploadSongBtn');
   const musicUploadBtn = $('musicUploadBtn');
+  const musicTrack = $('musicTrack');
+  const musicQuoteText = $('musicQuoteText');
+  const musicQuoteTrack = $('musicQuoteTrack');
 
   const TARGET_VOLUME = 0.7;
   const DEFAULT_TRACK = './song.mp3';
@@ -1821,6 +1892,48 @@ body {
   let errorGuardUntil = 0;
   let playGeneration = 0;
   let musicNotice = '';
+  let quoteIndex = 0;
+  let quoteTimer = null;
+  let quoteFadeTimer = null;
+
+  const QUOTES = [
+    'Some people enter our lives unexpectedly and make ordinary moments more beautiful.',
+    'Thank you for the smiles, conversations, laughter and all those little moments.',
+    'I may not say it every day, but your presence is something I truly appreciate.',
+    'May your life always be filled with happiness, success and countless reasons to smile.',
+    'Keep Smiling & Stay Happy! ✨'
+  ];
+
+  function quoteTextFor(index) {
+    return '“' + QUOTES[index % QUOTES.length] + '”';
+  }
+
+  function paintQuote() {
+    if (musicQuoteText) musicQuoteText.textContent = quoteTextFor(quoteIndex);
+    if (musicQuoteTrack) musicQuoteTrack.textContent = '♪ ' + trackName;
+  }
+
+  function rotateQuote() {
+    if (!musicQuoteText) return;
+    quoteIndex = (quoteIndex + 1) % QUOTES.length;
+    musicQuoteText.classList.add('is-fading');
+    window.clearTimeout(quoteFadeTimer);
+    quoteFadeTimer = window.setTimeout(() => {
+      musicQuoteText.textContent = quoteTextFor(quoteIndex);
+      musicQuoteText.classList.remove('is-fading');
+    }, 320);
+  }
+
+  function syncQuoteTicker(playing) {
+    if (playing) {
+      if (!quoteTimer) quoteTimer = window.setInterval(rotateQuote, 6000);
+    } else if (quoteTimer) {
+      window.clearInterval(quoteTimer);
+      quoteTimer = null;
+      window.clearTimeout(quoteFadeTimer);
+      if (musicQuoteText) musicQuoteText.classList.remove('is-fading');
+    }
+  }
 
   audio.volume = TARGET_VOLUME;
   audio.muted = false;
@@ -1830,6 +1943,7 @@ body {
     audioDead = true;
     music.dataset.state = 'error';
     music.dataset.muted = 'false';
+    syncQuoteTicker(false);
     musicState.textContent = 'music unavailable';
     music.title = 'Could not load the soundtrack — upload your own song anytime, or enjoy the rest of the experience.';
     musicToggle.disabled = true;
@@ -1850,6 +1964,13 @@ body {
 
     music.dataset.state = playing ? 'playing' : (touched ? 'paused' : 'idle');
     music.dataset.muted = String(audio.muted || audio.volume === 0);
+
+    if (musicTrack) {
+      musicTrack.textContent = '♪ ' + trackName;
+      musicTrack.title = trackName;
+    }
+    if (musicQuoteTrack) musicQuoteTrack.textContent = '♪ ' + trackName;
+    syncQuoteTicker(playing);
 
     musicToggle.setAttribute('aria-pressed', String(playing));
     musicToggle.setAttribute('aria-label', playing ? 'Pause music' : 'Play music');
@@ -1943,6 +2064,8 @@ body {
     errorGuardUntil = Date.now() + 900;
     trackName = 'song.mp3';
     music.dataset.track = trackName;
+    quoteIndex = 0;
+    paintQuote();
     audio.muted = false;
     audio.loop = true;
     audio.src = DEFAULT_TRACK;
@@ -1965,6 +2088,8 @@ body {
     usingUploaded = Boolean(isUpload);
     uploadedUrl = isUpload ? src : null;
     trackName = name || 'song.mp3';
+    quoteIndex = 0;
+    paintQuote();
     musicNotice = '';
     playGeneration += 1;
     errorGuardUntil = Date.now() + 900;
@@ -2051,6 +2176,8 @@ body {
   if (musicUploadBtn) musicUploadBtn.addEventListener('click', openUploadPicker);
   if (uploadSongBtn) uploadSongBtn.addEventListener('click', openUploadPicker);
   if (uploadInput) uploadInput.addEventListener('change', onSongChosen);
+
+  paintQuote();
 
   /* ---------------------------------------------------------
      experience flow
