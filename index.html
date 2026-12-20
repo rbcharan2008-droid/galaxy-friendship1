@@ -1818,6 +1818,7 @@ body {
   let usingUploaded = false;
   let uploadedUrl = null;
   let trackName = 'song.mp3';
+  let errorGuardUntil = 0;
 
   audio.volume = TARGET_VOLUME;
   audio.muted = false;
@@ -1917,34 +1918,43 @@ body {
     return /\.(mp3|mp4|m4a|wav|ogg|oga|aac|flac|opus|weba|webm)$/i.test(file.name || '');
   }
 
+  function releaseUploadedUrl(url) {
+    if (!url) return;
+    // Release after the old media load has fully unwound, so a late error
+    // event from it cannot be mistaken for a failure of the new track.
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
   function fallbackToDefault(reason) {
-    if (uploadedUrl) {
-      URL.revokeObjectURL(uploadedUrl);
-      uploadedUrl = null;
-    }
+    const staleUrl = uploadedUrl;
+    uploadedUrl = null;
     usingUploaded = false;
+    errorGuardUntil = Date.now() + 900;
     trackName = 'song.mp3';
     music.dataset.track = trackName;
     audio.muted = false;
     audio.loop = true;
     audio.src = DEFAULT_TRACK;
     audio.load();
+    releaseUploadedUrl(staleUrl);
     reviveMusic();
     syncMusic();
     musicState.textContent = reason === 'bad-file' ? 'unsupported file' : 'file unplayable';
     music.title = reason === 'bad-file'
       ? 'That file could not be played. Choose an MP3, WAV, M4A or OGG audio file.'
       : 'That song could not be played — back to the original soundtrack.';
+    window.setTimeout(() => {
+      if (!usingUploaded && audio.error && audio.error.code) markAudioDead();
+    }, 950);
   }
 
   function loadTrack(src, name, isUpload) {
-    if (uploadedUrl && uploadedUrl !== src) {
-      URL.revokeObjectURL(uploadedUrl);
-      uploadedUrl = null;
-    }
+    const staleUrl = uploadedUrl && uploadedUrl !== src ? uploadedUrl : null;
+    if (staleUrl) uploadedUrl = null;
     usingUploaded = Boolean(isUpload);
     uploadedUrl = isUpload ? src : null;
     trackName = name || 'song.mp3';
+    errorGuardUntil = Date.now() + 900;
     reviveMusic();
     audio.loop = true;
     audio.muted = false;
@@ -1953,6 +1963,7 @@ body {
     audio.load();
     music.dataset.track = trackName;
     music.title = 'Track: ' + trackName;
+    releaseUploadedUrl(staleUrl);
     syncMusic();
     startMusic();
   }
@@ -1983,6 +1994,7 @@ body {
       fallbackToDefault('error');
       return;
     }
+    if (Date.now() < errorGuardUntil) return; // stale event from a previous resource
     markAudioDead();
   }
 
@@ -1991,6 +2003,8 @@ body {
   audio.addEventListener('pause', syncMusic);
   audio.addEventListener('volumechange', syncMusic);
   audio.addEventListener('playing', syncMusic);
+  audio.addEventListener('loadeddata', syncMusic);
+  audio.addEventListener('canplay', syncMusic);
   audio.addEventListener('loadedmetadata', () => {
     audio.volume = TARGET_VOLUME;
     syncMusic();
