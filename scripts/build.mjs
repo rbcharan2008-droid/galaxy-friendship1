@@ -27,6 +27,10 @@ const required = [
   ['message line 4', 'May your life always be filled with happiness, success and countless reasons to smile.'],
   ['play music control', 'id="playMusicBtn"'],
   ['play music label', 'Play Music 🎵'],
+  ['upload song control', 'id="uploadSongBtn"'],
+  ['upload song label', 'Upload Song 🎧'],
+  ['upload dock control', 'id="musicUploadBtn"'],
+  ['upload file input', 'id="songUpload"'],
   ['signature', 'Keep Smiling &amp; Stay Happy!'],
   ['replay control', 'id="replayBtn"'],
   ['inline styles', '<style>'],
@@ -43,10 +47,10 @@ for (const [label, needle] of required) {
 
 if (index.length < 30000) failures.push(`index.html looks incomplete (${index.length} bytes)`);
 
-for (const marker of ['setupReveals', 'runCountdown', 'TARGET_VOLUME', 'startTyping', 'markAudioDead', 'playMusicBtn']) {
+for (const marker of ['setupReveals', 'runCountdown', 'TARGET_VOLUME', 'startTyping', 'markAudioDead', 'playMusicBtn', 'onSongChosen', 'loadTrack', 'reviveMusic', 'handleAudioError']) {
   if (!index.includes(marker)) failures.push(`inline script is missing "${marker}"`);
 }
-for (const marker of ['.glass-card', '.neon-btn', '@keyframes countPop', '.music']) {
+for (const marker of ['.glass-card', '.neon-btn', '@keyframes countPop', '.music', '.music-cta--ghost', '.music__file']) {
   if (!index.includes(marker)) failures.push(`inline styles are missing "${marker}"`);
 }
 

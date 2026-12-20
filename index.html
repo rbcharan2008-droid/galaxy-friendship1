@@ -653,7 +653,10 @@ body {
 
 .message-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: .7rem;
   margin-top: clamp(1.1rem, 2.8vh, 1.8rem);
   animation: riseIn 1.2s var(--ease) 2s both;
 }
@@ -694,6 +697,18 @@ body {
   border-radius: 50%;
   background: linear-gradient(135deg, #c4b5fd, #60a5fa);
   box-shadow: 0 0 10px rgba(139, 92, 246, .9);
+}
+.music-cta--ghost {
+  background: linear-gradient(135deg, rgba(196, 181, 253, .14) 0%, rgba(9, 5, 26, .55) 100%);
+  border-color: rgba(196, 181, 253, .32);
+  box-shadow: 0 0 18px rgba(109, 40, 217, .28), inset 0 0 14px rgba(196, 181, 253, .1);
+}
+.music-cta--ghost:hover {
+  box-shadow: 0 0 32px rgba(96, 165, 250, .5), inset 0 0 20px rgba(196, 181, 253, .22);
+}
+.music-cta--ghost .music-cta__dot {
+  background: linear-gradient(135deg, #a5b4fc, #7dd3fc);
+  box-shadow: 0 0 10px rgba(96, 165, 250, .85);
 }
 .music-cta[data-state="playing"] {
   animation: musicCtaGlow 2.6s ease-in-out infinite;
@@ -827,6 +842,23 @@ body {
   background: rgba(255, 255, 255, .045);
   border-color: rgba(196, 181, 253, .2);
   color: rgba(226, 218, 255, .82);
+}
+
+.music__glyph { display: grid; place-items: center; line-height: 0; }
+
+.music__file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .music__btn .icon { display: none; line-height: 0; }
@@ -993,8 +1025,16 @@ body {
     </span>
   </button>
 
+  <button class="music__btn music__btn--ghost" id="musicUploadBtn" type="button" aria-label="Upload a song from your device" title="Upload a song from your device">
+    <span class="music__glyph" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 15.4V6.2m0 0L8.4 9.8M12 6.2l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15.8v1.5a2.3 2.3 0 002.3 2.3h9.4a2.3 2.3 0 002.3-2.3v-1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </span>
+  </button>
+
   <span class="music__ring" aria-hidden="true"></span>
 </div>
+
+<input id="songUpload" class="music__file" type="file" accept="audio/*,.mp3,.mp4,.m4a,.wav,.ogg,.oga,.aac,.flac,.opus,.weba" tabindex="-1" aria-label="Choose a song to upload">
 
 <audio id="song" src="./song.mp3" preload="auto" loop playsinline></audio>
 
@@ -1037,6 +1077,10 @@ body {
           <button class="music-cta" id="playMusicBtn" type="button" aria-label="Play Music 🎵" aria-pressed="false" data-state="idle">
             <span class="music-cta__dot" aria-hidden="true"></span>
             <span class="music-cta__label">Play Music 🎵</span>
+          </button>
+          <button class="music-cta music-cta--ghost" id="uploadSongBtn" type="button" aria-label="Upload a song from your device">
+            <span class="music-cta__dot" aria-hidden="true"></span>
+            <span class="music-cta__label">Upload Song 🎧</span>
           </button>
         </div>
         <div class="scroll-cue" aria-hidden="true">
@@ -1763,10 +1807,17 @@ body {
   const musicMute = $('musicMute');
   const musicState = $('musicState');
   const playMusicBtn = $('playMusicBtn');
+  const uploadInput = $('songUpload');
+  const uploadSongBtn = $('uploadSongBtn');
+  const musicUploadBtn = $('musicUploadBtn');
 
   const TARGET_VOLUME = 0.7;
+  const DEFAULT_TRACK = './song.mp3';
   let audioDead = false;
   let started = false;
+  let usingUploaded = false;
+  let uploadedUrl = null;
+  let trackName = 'song.mp3';
 
   audio.volume = TARGET_VOLUME;
   audio.muted = false;
@@ -1777,7 +1828,7 @@ body {
     music.dataset.state = 'error';
     music.dataset.muted = 'false';
     musicState.textContent = 'music unavailable';
-    music.title = 'Could not load ./song.mp3 — the rest of the experience still works.';
+    music.title = 'Could not load the soundtrack — upload your own song anytime, or enjoy the rest of the experience.';
     musicToggle.disabled = true;
     musicMute.disabled = true;
     musicToggle.setAttribute('aria-label', 'Music unavailable');
@@ -1847,7 +1898,94 @@ body {
     return audioDead || (audio.error && audio.error.code);
   }
 
-  audio.addEventListener('error', markAudioDead);
+  function reviveMusic() {
+    audioDead = false;
+    musicToggle.disabled = false;
+    musicMute.disabled = false;
+    if (playMusicBtn) {
+      playMusicBtn.disabled = false;
+      playMusicBtn.dataset.state = 'idle';
+      playMusicBtn.setAttribute('aria-pressed', 'false');
+      playMusicBtn.setAttribute('aria-label', 'Play Music 🎵');
+    }
+    music.title = '';
+  }
+
+  function isAudioFile(file) {
+    if (!file) return false;
+    if (file.type && file.type.indexOf('audio/') === 0) return true;
+    return /\.(mp3|mp4|m4a|wav|ogg|oga|aac|flac|opus|weba|webm)$/i.test(file.name || '');
+  }
+
+  function fallbackToDefault(reason) {
+    if (uploadedUrl) {
+      URL.revokeObjectURL(uploadedUrl);
+      uploadedUrl = null;
+    }
+    usingUploaded = false;
+    trackName = 'song.mp3';
+    audio.muted = false;
+    audio.loop = true;
+    audio.src = DEFAULT_TRACK;
+    audio.load();
+    reviveMusic();
+    syncMusic();
+    musicState.textContent = reason === 'bad-file' ? 'unsupported file' : 'file unplayable';
+    music.title = reason === 'bad-file'
+      ? 'That file could not be played. Choose an MP3, WAV, M4A or OGG audio file.'
+      : 'That song could not be played — back to the original soundtrack.';
+  }
+
+  function loadTrack(src, name, isUpload) {
+    if (uploadedUrl && uploadedUrl !== src) {
+      URL.revokeObjectURL(uploadedUrl);
+      uploadedUrl = null;
+    }
+    usingUploaded = Boolean(isUpload);
+    uploadedUrl = isUpload ? src : null;
+    trackName = name || 'song.mp3';
+    reviveMusic();
+    audio.loop = true;
+    audio.muted = false;
+    audio.volume = TARGET_VOLUME;
+    audio.src = src;
+    audio.load();
+    music.dataset.track = trackName;
+    music.title = 'Track: ' + trackName;
+    syncMusic();
+    startMusic();
+  }
+
+  function onSongChosen(event) {
+    const input = event.target;
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    try { input.value = ''; } catch (err) { /* allow re-picking the same song */ }
+
+    if (!isAudioFile(file)) {
+      musicState.textContent = 'choose an audio file';
+      music.title = 'Please choose an audio file (MP3, WAV, M4A, OGG…).';
+      return;
+    }
+
+    try {
+      const url = URL.createObjectURL(file);
+      loadTrack(url, file.name, true);
+    } catch (err) {
+      musicState.textContent = 'upload failed';
+      music.title = 'Upload failed — please try another file.';
+    }
+  }
+
+  function handleAudioError() {
+    if (usingUploaded) {
+      fallbackToDefault('error');
+      return;
+    }
+    markAudioDead();
+  }
+
+  audio.addEventListener('error', handleAudioError);
   audio.addEventListener('play', syncMusic);
   audio.addEventListener('pause', syncMusic);
   audio.addEventListener('volumechange', syncMusic);
@@ -1877,6 +2015,12 @@ body {
       else syncMusic();
     });
   }
+
+  /* upload your own song — plays through the same audio engine */
+  const openUploadPicker = () => { if (uploadInput) uploadInput.click(); };
+  if (musicUploadBtn) musicUploadBtn.addEventListener('click', openUploadPicker);
+  if (uploadSongBtn) uploadSongBtn.addEventListener('click', openUploadPicker);
+  if (uploadInput) uploadInput.addEventListener('change', onSongChosen);
 
   /* ---------------------------------------------------------
      experience flow
