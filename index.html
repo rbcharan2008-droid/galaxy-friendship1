@@ -649,6 +649,70 @@ body {
 }
 .ghost-btn:active { transform: translateY(0) scale(.985); }
 
+/* ---------- message actions + play-music CTA ---------- */
+
+.message-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: clamp(1.1rem, 2.8vh, 1.8rem);
+  animation: riseIn 1.2s var(--ease) 2s both;
+}
+
+.music-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  padding: .8rem 1.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(196, 181, 253, .5);
+  background: linear-gradient(135deg, rgba(139, 92, 246, .34) 0%, rgba(59, 130, 246, .22) 55%, rgba(9, 5, 26, .5) 100%);
+  color: #f8f4ff;
+  font-family: var(--font-ui);
+  font-weight: 300;
+  font-size: clamp(.8rem, 2vw, .94rem);
+  letter-spacing: .09em;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 0 22px rgba(139, 92, 246, .42), inset 0 0 16px rgba(196, 181, 253, .16);
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s var(--ease), background .35s var(--ease);
+}
+.music-cta:hover {
+  transform: translateY(-2px) scale(1.03);
+  border-color: rgba(214, 204, 255, .8);
+  box-shadow: 0 0 38px rgba(139, 92, 246, .68), inset 0 0 22px rgba(196, 181, 253, .28);
+}
+.music-cta:active { transform: translateY(0) scale(.97); }
+.music-cta:focus-visible { outline: 2px solid var(--violet-300); outline-offset: 3px; }
+.music-cta:disabled { opacity: .45; cursor: default; transform: none; box-shadow: none; }
+
+.music-cta__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #c4b5fd, #60a5fa);
+  box-shadow: 0 0 10px rgba(139, 92, 246, .9);
+}
+.music-cta[data-state="playing"] {
+  animation: musicCtaGlow 2.6s ease-in-out infinite;
+}
+.music-cta[data-state="playing"] .music-cta__dot {
+  animation: musicCtaDot 1.4s ease-in-out infinite;
+}
+@keyframes musicCtaGlow {
+  0%, 100% { box-shadow: 0 0 20px rgba(139, 92, 246, .42), inset 0 0 14px rgba(196, 181, 253, .14); }
+  50%      { box-shadow: 0 0 36px rgba(96, 165, 250, .68), inset 0 0 22px rgba(196, 181, 253, .26); }
+}
+@keyframes musicCtaDot {
+  0%, 100% { transform: scale(1); opacity: .75; }
+  50%      { transform: scale(1.45); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .message-actions, .music-cta, .music-cta[data-state="playing"], .music-cta[data-state="playing"] .music-cta__dot { animation: none; }
+}
+
 /* ---------- scroll cue ---------- */
 
 .scroll-cue {
@@ -968,7 +1032,13 @@ body {
       <div class="glass-card glass-card--title">
         <p class="eyebrow">✦ &nbsp;the message&nbsp; ✦</p>
         <h2 class="message-title" id="messageTitle">Thank You for Coming Into My Life!</h2>
-        <p class="message-lead" id="messageLead" style="--base-delay: 1700ms">Sometimes, life introduces us to people who make our journey a little more beautiful.</p>
+        <p class="message-lead" id="messageLead" style="--base-delay: 1700ms">Some people enter our lives unexpectedly and make ordinary moments more beautiful.</p>
+        <div class="message-actions">
+          <button class="music-cta" id="playMusicBtn" type="button" aria-label="Play Music 🎵" aria-pressed="false" data-state="idle">
+            <span class="music-cta__dot" aria-hidden="true"></span>
+            <span class="music-cta__label">Play Music 🎵</span>
+          </button>
+        </div>
         <div class="scroll-cue" aria-hidden="true">
           <span>scroll</span><i></i>
         </div>
@@ -977,9 +1047,9 @@ body {
 
     <article class="act act--message" id="actMessage">
       <div class="glass-card">
-        <p class="message-line">I may not always express it, but I'm genuinely grateful that you became a part of my life.</p>
-        <p class="message-line">Thank you for the smiles, conversations, little moments, and memories.</p>
-        <p class="message-line">I hope your life is always filled with happiness, success, peace, and countless beautiful moments.</p>
+        <p class="message-line">Thank you for the smiles, conversations, laughter and all those little moments.</p>
+        <p class="message-line">I may not say it every day, but your presence is something I truly appreciate.</p>
+        <p class="message-line">May your life always be filled with happiness, success and countless reasons to smile.</p>
       </div>
     </article>
 
@@ -1004,7 +1074,7 @@ body {
 <noscript>
   <div class="nojs">
     <h2>Thank You for Coming Into My Life!</h2>
-    <p>Sometimes, life introduces us to people who make our journey a little more beautiful. I may not always express it, but I'm genuinely grateful that you became a part of my life. Thank you for the smiles, conversations, little moments, and memories. I hope your life is always filled with happiness, success, peace, and countless beautiful moments.</p>
+    <p>Some people enter our lives unexpectedly and make ordinary moments more beautiful. Thank you for the smiles, conversations, laughter and all those little moments. I may not say it every day, but your presence is something I truly appreciate. May your life always be filled with happiness, success and countless reasons to smile.</p>
     <p><strong>Keep Smiling &amp; Stay Happy! ✨</strong></p>
   </div>
 </noscript>
@@ -1692,6 +1762,7 @@ body {
   const musicToggle = $('musicToggle');
   const musicMute = $('musicMute');
   const musicState = $('musicState');
+  const playMusicBtn = $('playMusicBtn');
 
   const TARGET_VOLUME = 0.7;
   let audioDead = false;
@@ -1710,6 +1781,12 @@ body {
     musicToggle.disabled = true;
     musicMute.disabled = true;
     musicToggle.setAttribute('aria-label', 'Music unavailable');
+    if (playMusicBtn) {
+      playMusicBtn.disabled = true;
+      playMusicBtn.dataset.state = 'idle';
+      playMusicBtn.setAttribute('aria-pressed', 'false');
+      playMusicBtn.setAttribute('aria-label', 'Music unavailable');
+    }
   }
 
   function syncMusic() {
@@ -1727,6 +1804,13 @@ body {
 
     if (playing) musicState.textContent = audio.muted ? 'muted' : 'now playing';
     else musicState.textContent = touched ? 'paused' : 'music off';
+
+    if (playMusicBtn) {
+      const singing = playing && !audio.muted;
+      playMusicBtn.dataset.state = singing ? 'playing' : 'idle';
+      playMusicBtn.setAttribute('aria-pressed', String(singing));
+      playMusicBtn.setAttribute('aria-label', singing ? 'Music playing 🎵' : 'Play Music 🎵');
+    }
   }
 
   function startMusic() {
@@ -1784,6 +1868,15 @@ body {
     audio.muted = !audio.muted;
     syncMusic();
   });
+
+  if (playMusicBtn) {
+    playMusicBtn.addEventListener('click', () => {
+      if (audioDead) return;
+      if (audio.muted) audio.muted = false;
+      if (audio.paused) startMusic();
+      else syncMusic();
+    });
+  }
 
   /* ---------------------------------------------------------
      experience flow

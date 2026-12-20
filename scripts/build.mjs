@@ -21,10 +21,12 @@ const required = [
   ['neon call to action', 'Click Here &amp; Observe ✨'],
   ['music source', 'src="./song.mp3"'],
   ['message title', 'Thank You for Coming Into My Life!'],
-  ['message line 1', 'Sometimes, life introduces us to people who make our journey a little more beautiful.'],
-  ['message line 2', "I may not always express it, but I&#39;m genuinely grateful that you became a part of my life."],
-  ['message line 3', 'Thank you for the smiles, conversations, little moments, and memories.'],
-  ['message line 4', 'I hope your life is always filled with happiness, success, peace, and countless beautiful moments.'],
+  ['message line 1', 'Some people enter our lives unexpectedly and make ordinary moments more beautiful.'],
+  ['message line 2', 'Thank you for the smiles, conversations, laughter and all those little moments.'],
+  ['message line 3', 'I may not say it every day, but your presence is something I truly appreciate.'],
+  ['message line 4', 'May your life always be filled with happiness, success and countless reasons to smile.'],
+  ['play music control', 'id="playMusicBtn"'],
+  ['play music label', 'Play Music 🎵'],
   ['signature', 'Keep Smiling &amp; Stay Happy!'],
   ['replay control', 'id="replayBtn"'],
   ['inline styles', '<style>'],
@@ -41,7 +43,7 @@ for (const [label, needle] of required) {
 
 if (index.length < 30000) failures.push(`index.html looks incomplete (${index.length} bytes)`);
 
-for (const marker of ['setupReveals', 'runCountdown', 'TARGET_VOLUME', 'startTyping', 'markAudioDead']) {
+for (const marker of ['setupReveals', 'runCountdown', 'TARGET_VOLUME', 'startTyping', 'markAudioDead', 'playMusicBtn']) {
   if (!index.includes(marker)) failures.push(`inline script is missing "${marker}"`);
 }
 for (const marker of ['.glass-card', '.neon-btn', '@keyframes countPop', '.music']) {
